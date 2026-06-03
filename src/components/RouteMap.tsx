@@ -2,6 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { LocationInfo, ServiceType } from '../types';
 import { Navigation, Compass, MapPin, Compass as CompassIcon, Radio } from 'lucide-react';
 
+interface DriverMarker {
+  id: string;
+  x: number;
+  y: number;
+  rating: number;
+  distance: number;
+}
+
 interface RouteMapProps {
   origin: LocationInfo;
   destination: LocationInfo;
@@ -12,6 +20,41 @@ interface RouteMapProps {
 export const RouteMap: React.FC<RouteMapProps> = ({ origin, destination, serviceName, durationMinutes }) => {
   // Animate the car along the road segment
   const [percent, setPercent] = useState(0);
+  const [hoveredDriver, setHoveredDriver] = useState<DriverMarker | null>(null);
+  const [drivers, setDrivers] = useState<DriverMarker[]>([]);
+
+  // Coordinates on our 400x250 SVG viewport
+  const padding = 50;
+  const startX = padding;
+  const startY = 200;
+  const endX = 400 - padding;
+  const endY = 50;
+
+  useEffect(() => {
+    // Generate mock drivers around origin for the selected service
+    const mockDrivers: DriverMarker[] = [];
+    const charCodeSum = serviceName.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+    const numDrivers = (charCodeSum % 4) + 2; // 2 to 5 dynamic drivers 
+    
+    for (let i = 0; i < numDrivers; i++) {
+        const seed = charCodeSum + i * 37;
+        const angle = (seed * 13) % (Math.PI * 2);
+        const radius = 25 + ((seed * 7) % 65); 
+        
+        const x = Math.max(20, Math.min(380, startX + Math.cos(angle) * radius));
+        const y = Math.max(60, Math.min(230, startY + Math.sin(angle) * radius));
+        
+        mockDrivers.push({
+            id: `${serviceName}-dr-${i}`,
+            x,
+            y,
+            rating: 4.6 + ((seed % 40) / 100),
+            distance: 1 + (seed % 7)
+        });
+    }
+    setDrivers(mockDrivers);
+    setHoveredDriver(null);
+  }, [serviceName, startX, startY]);
 
   useEffect(() => {
     // Smooth looping animation for vehicle
@@ -30,13 +73,6 @@ export const RouteMap: React.FC<RouteMapProps> = ({ origin, destination, service
     frameId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frameId);
   }, [durationMinutes, serviceName]);
-
-  // Coordinates on our 400x250 SVG viewport
-  const padding = 50;
-  const startX = padding;
-  const startY = 200;
-  const endX = 400 - padding;
-  const endY = 50;
 
   // Draw a curved path from left-bottom (S) to right-top (E)
   const pathD = `M ${startX} ${startY} C 150 210, 200 120, 220 90 C 240 60, 300 45, ${endX} ${endY}`;
@@ -85,6 +121,12 @@ export const RouteMap: React.FC<RouteMapProps> = ({ origin, destination, service
 
   const serviceColor = getServiceHex(serviceName);
 
+  // Determine traffic level based on time of day (mock logic)
+  const currentHour = new Date().getHours();
+  // Simulate high traffic during 7-9 and 16-18
+  const isRushHour = (currentHour >= 7 && currentHour <= 9) || (currentHour >= 16 && currentHour <= 18);
+  const trafficIntensity = isRushHour ? 0.6 : 0.2;
+
   return (
     <div id="visual-route-map-panel" className="bg-slate-900 rounded-3xl border border-slate-800 p-5 text-white flex flex-col justify-between h-[340px] relative overflow-hidden group shadow-md shadow-slate-950/25">
       {/* HUD display overlays */}
@@ -112,6 +154,33 @@ export const RouteMap: React.FC<RouteMapProps> = ({ origin, destination, service
 
       {/* SVG Map Graphics */}
       <svg className="w-full h-full z-0 overflow-visible transition-colors" viewBox="0 0 400 250">
+        {/* Gradients and Filters for Heatmap */}
+        <defs>
+          <radialGradient id="traffic-heat" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#ef4444" stopOpacity={trafficIntensity} />
+            <stop offset="50%" stopColor="#f59e0b" stopOpacity={trafficIntensity * 0.5} />
+            <stop offset="100%" stopColor="#ef4444" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="traffic-moderate" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#f59e0b" stopOpacity={trafficIntensity * 0.7} />
+            <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* Traffic Heatmap Overlays */}
+        {isRushHour ? (
+          <>
+            <circle cx="150" cy="200" r="45" fill="url(#traffic-heat)" className="animate-pulse-slow" />
+            <circle cx="210" cy="100" r="50" fill="url(#traffic-heat)" className="animate-pulse-slow" style={{ animationDelay: '1s' }} />
+            <circle cx="300" cy="65" r="40" fill="url(#traffic-moderate)" className="animate-pulse-slow" style={{ animationDelay: '0.5s' }} />
+          </>
+        ) : (
+          <>
+            <circle cx="150" cy="200" r="30" fill="url(#traffic-moderate)" className="animate-pulse-slow" />
+            <circle cx="210" cy="100" r="35" fill="url(#traffic-moderate)" className="animate-pulse-slow" style={{ animationDelay: '1s' }} />
+          </>
+        )}
+
         {/* Water River curves */}
         <path d="M -20 100 Q 100 80, 200 130 T 420 180" fill="none" stroke="#0f172a" strokeWidth="25" strokeLinecap="round" opacity="0.3" />
         <path d="M -20 100 Q 100 80, 200 130 T 420 180" fill="none" stroke="#1d4ed8" strokeWidth="8" strokeLinecap="round" opacity="0.15" />
@@ -154,6 +223,40 @@ export const RouteMap: React.FC<RouteMapProps> = ({ origin, destination, service
           {/* Moving arrow Direction */}
           <polygon points="-3,-1 3,-1 0,-5" fill={serviceColor} transform="rotate(35)" />
         </g>
+
+        {/* Nearby Drivers Interactive Markers */}
+        {drivers.map(driver => (
+          <g 
+            key={driver.id} 
+            transform={`translate(${driver.x}, ${driver.y})`}
+            onMouseEnter={() => setHoveredDriver(driver)}
+            onMouseLeave={() => setHoveredDriver(null)}
+            onClick={() => setHoveredDriver(hoveredDriver?.id === driver.id ? null : driver)}
+            className="cursor-pointer transition-transform hover:scale-110"
+          >
+            {/* Transparent larger circle for easier touch/hover hitbox */}
+            <circle cx="0" cy="0" r="16" fill="transparent" />
+            <circle cx="0" cy="0" r="7" fill="#1e293b" />
+            <circle cx="0" cy="0" r="4.5" fill={serviceColor} />
+            <circle cx="0" cy="0" r="1.5" fill="#ffffff" />
+          </g>
+        ))}
+
+        {/* Hover Tooltip Overlay for Driver */}
+        {hoveredDriver && (
+          <g transform={`translate(${hoveredDriver.x}, ${hoveredDriver.y - 12})`} className="pointer-events-none transition-all duration-200">
+            {/* Tooltip Background with shadow */}
+            <rect x="-42" y="-36" width="84" height="30" rx="6" fill="#0f172a" stroke="#334155" strokeWidth="1" />
+            
+            {/* Tooltip pointer tail */}
+            <path d="M -6 -7 L 6 -7 L 0 0 Z" fill="#0f172a" />
+            <path d="M -6 -7 L 0 0 L 6 -7" fill="none" stroke="#334155" strokeWidth="1" />
+            
+            {/* Text content */}
+            <text x="0" y="-22" textAnchor="middle" fill="#f8fafc" fontSize="10" fontWeight="bold">★ {hoveredDriver.rating.toFixed(2)}</text>
+            <text x="0" y="-11" textAnchor="middle" fill="#94a3b8" fontSize="8" fontWeight="bold">{hoveredDriver.distance} min away</text>
+          </g>
+        )}
       </svg>
 
       {/* Compass metadata bottom overlays */}
