@@ -1,0 +1,12 @@
+{
+  "appId": "com.omniraide.compare",
+  "appName": "OmniRide Compare",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true
+  }
+}

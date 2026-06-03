@@ -1,0 +1,10 @@
+{
+  "name": "Ride Share Compare",
+  "description": "Compare ride sharing services in real-time to find the lowest price, with trend predictions and arrival ETAs.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

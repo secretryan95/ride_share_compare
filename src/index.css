@@ -1,0 +1,61 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Android Native Touch & PWA Optimizations */
+@layer base {
+  html, body {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    overscroll-behavior-y: contain;
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Disable selection on interactive nodes to represent a native application feel */
+  button, 
+  a, 
+  select, 
+  header, 
+  span, 
+  svg {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Keep input focusable and selectable */
+  input, 
+  textarea {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* Safe area layouts for notch screen compatibility on Android devices */
+  .safe-top-padding {
+    padding-top: max(1rem, env(safe-area-inset-top));
+  }
+  
+  .safe-bottom-padding {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* Custom scrollbars for a clean native-like viewport aesthetics */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.3);
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(75, 85, 99, 0.4);
+}
